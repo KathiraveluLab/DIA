@@ -101,6 +101,8 @@ defmodule Dia.Ingest.Scanner do
           {ok_acc, err_acc + 1}
       end)
 
+    Catalog.mark_missing_instances(source.id, source.root_path, candidates)
+
     Catalog.refresh_aggregates()
 
     {:ok, completed} =

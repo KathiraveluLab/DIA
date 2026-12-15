@@ -218,7 +218,7 @@ defmodule Dia.Albums do
         on: s.study_id == st.id,
         join: as in AlbumSeries,
         on: as.series_id == s.id,
-        where: as.album_id == ^album_id,
+        where: as.album_id == ^album_id and st.instance_count > 0,
         distinct: true,
         order_by: [desc: st.study_date, asc: st.study_instance_uid]
       )
@@ -249,7 +249,10 @@ defmodule Dia.Albums do
         on: st.id == s.study_id,
         join: as in AlbumSeries,
         on: as.series_id == s.id,
-        where: as.album_id == ^album_id and st.study_instance_uid == ^study_uid,
+        where:
+          as.album_id == ^album_id and
+            st.study_instance_uid == ^study_uid and
+            s.instance_count > 0,
         preload: [study: st],
         order_by: [asc: s.series_number, asc: s.series_instance_uid]
       )
@@ -278,7 +281,8 @@ defmodule Dia.Albums do
       where:
         as.album_id == ^album_id and
           st.study_instance_uid == ^study_uid and
-          s.series_instance_uid == ^series_uid,
+          s.series_instance_uid == ^series_uid and
+          is_nil(i.missing_at),
       preload: [:archive_source, :series, :study],
       order_by: [asc: i.instance_number, asc: i.sop_instance_uid]
     )
@@ -298,7 +302,8 @@ defmodule Dia.Albums do
           as.album_id == ^album_id and
             st.study_instance_uid == ^study_uid and
             s.series_instance_uid == ^series_uid and
-            i.sop_instance_uid == ^sop_uid,
+            i.sop_instance_uid == ^sop_uid and
+            is_nil(i.missing_at),
         preload: [:archive_source, :series, :study]
       )
       |> Repo.one()

@@ -16,6 +16,7 @@ defmodule Dia.Catalog.Instance do
     field :number_of_frames, :integer, default: 1
     field :file_size_bytes, :integer, default: 0
     field :metadata_json, :string
+    field :missing_at, :utc_datetime
 
     belongs_to :series, Dia.Catalog.Series
     belongs_to :study, Dia.Catalog.Study
@@ -36,7 +37,8 @@ defmodule Dia.Catalog.Instance do
       :columns,
       :number_of_frames,
       :file_size_bytes,
-      :metadata_json
+      :metadata_json,
+      :missing_at
     ])
     |> validate_required([:sop_instance_uid, :file_path])
     |> unique_constraint(:sop_instance_uid)

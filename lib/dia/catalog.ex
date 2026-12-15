@@ -89,7 +89,13 @@ defmodule Dia.Catalog do
     series_list = Repo.all(Series)
 
     Enum.each(series_list, fn s ->
-      count = Repo.aggregate(from(i in Instance, where: i.series_id == ^s.id), :count)
+      count =
+        Repo.aggregate(
+          from(i in Instance,
+            where: i.series_id == ^s.id and is_nil(i.missing_at)
+          ),
+          :count
+        )
 
       from(sr in Series, where: sr.id == ^s.id)
       |> Repo.update_all(set: [instance_count: count])
@@ -100,7 +106,7 @@ defmodule Dia.Catalog do
     Enum.each(studies, fn st ->
       series_rows =
         from(s in Series,
-          where: s.study_id == ^st.id,
+          where: s.study_id == ^st.id and s.instance_count > 0,
           select: {s.modality, s.instance_count}
         )
         |> Repo.all()
@@ -127,6 +133,35 @@ defmodule Dia.Catalog do
     end)
 
     :ok
+  end
+
+  def mark_missing_instances(archive_source_id, root_path, discovered_paths) do
+    if File.dir?(root_path) do
+      seen = MapSet.new(discovered_paths)
+      now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+      missing_ids =
+        from(i in Instance,
+          where: i.archive_source_id == ^archive_source_id and is_nil(i.missing_at),
+          select: {i.id, i.file_path}
+        )
+        |> Repo.all()
+        |> Enum.filter(fn {_id, path} ->
+          not MapSet.member?(seen, path) and not File.regular?(path)
+        end)
+        |> Enum.map(fn {id, _path} -> id end)
+
+      missing_ids
+      |> Enum.chunk_every(500)
+      |> Enum.each(fn ids ->
+        from(i in Instance, where: i.id in ^ids)
+        |> Repo.update_all(set: [missing_at: now])
+      end)
+
+      :ok
+    else
+      {:skipped, :root_unavailable}
+    end
   end
 
   def prune_empty_hierarchy do
@@ -196,6 +231,7 @@ defmodule Dia.Catalog do
     base =
       from(s in Series,
         join: st in assoc(s, :study),
+        where: s.instance_count > 0,
         preload: [study: st],
         order_by: [desc: st.study_date, asc: st.patient_id, asc: s.series_number, asc: s.id]
       )
@@ -227,7 +263,7 @@ defmodule Dia.Catalog do
 
   def list_instances_for_series(series_id) do
     from(i in Instance,
-      where: i.series_id == ^series_id,
+      where: i.series_id == ^series_id and is_nil(i.missing_at),
       preload: [:archive_source, :series, :study],
       order_by: [asc: i.instance_number, asc: i.id]
     )
@@ -328,6 +364,7 @@ defmodule Dia.Catalog do
       number_of_frames: meta.number_of_frames || 1,
       file_size_bytes: meta.file_size_bytes || 0,
       metadata_json: meta.metadata_json,
+      missing_at: nil,
       inserted_at: now,
       updated_at: now
     }
@@ -350,6 +387,7 @@ defmodule Dia.Catalog do
            :number_of_frames,
            :file_size_bytes,
            :metadata_json,
+           :missing_at,
            :updated_at
          ]},
       conflict_target: :sop_instance_uid
