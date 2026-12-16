@@ -86,4 +86,57 @@ defmodule Dia.Ingest.ScannerTest do
     assert DicomReader.safe_path?(inside, root)
     refute DicomReader.safe_path?(outside, root)
   end
+
+  test "does not mark instances missing when the archive root is unavailable" do
+    root = DicomFixtures.create_temp_archive!("missing_root_test")
+    on_exit(fn -> File.rm_rf!(root) end)
+
+    DicomFixtures.write_synthetic_dcm!(Path.join(root, "instance.dcm"), %{
+      study_uid: "1.2.826.0.1.3680043.8.498.3001",
+      series_uid: "1.2.826.0.1.3680043.8.498.3001.1",
+      sop_uid: "1.2.826.0.1.3680043.8.498.3001.1.1"
+    })
+
+    {:ok, source} = Catalog.create_archive_source(%{name: "Missing Root", root_path: root})
+    {:ok, _} = Scanner.scan_sync(source.id)
+    [series] = Catalog.search_series()
+
+    assert Catalog.mark_missing_instances(source.id, Path.join(root, "unavailable"), []) ==
+             {:skipped, :root_unavailable}
+
+    assert length(Catalog.list_instances_for_series(series.id)) == 1
+  end
+
+  test "keeps a study visible with an accurate count when one of two instances is missing" do
+    root = DicomFixtures.create_temp_archive!("partial_study_test")
+    on_exit(fn -> File.rm_rf!(root) end)
+
+    first =
+      DicomFixtures.write_synthetic_dcm!(Path.join(root, "slice1.dcm"), %{
+        study_uid: "1.2.826.0.1.3680043.8.498.5001",
+        series_uid: "1.2.826.0.1.3680043.8.498.5001.1",
+        sop_uid: "1.2.826.0.1.3680043.8.498.5001.1.1"
+      })
+
+    DicomFixtures.write_synthetic_dcm!(Path.join(root, "slice2.dcm"), %{
+      study_uid: "1.2.826.0.1.3680043.8.498.5001",
+      series_uid: "1.2.826.0.1.3680043.8.498.5001.1",
+      sop_uid: "1.2.826.0.1.3680043.8.498.5001.1.2"
+    })
+
+    {:ok, source} = Catalog.create_archive_source(%{name: "Partial Study", root_path: root})
+    {:ok, _} = Scanner.scan_sync(source.id)
+
+    assert [series] = Catalog.search_series()
+    assert series.instance_count == 2
+    assert series.study.instance_count == 2
+
+    :ok = File.rm(first.path)
+    {:ok, _} = Scanner.scan_sync(source.id)
+
+    assert [series] = Catalog.search_series()
+    assert series.instance_count == 1
+    assert series.study.instance_count == 1
+    assert length(Catalog.list_instances_for_series(series.id)) == 1
+  end
 end

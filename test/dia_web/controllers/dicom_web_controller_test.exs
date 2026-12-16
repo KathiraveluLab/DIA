@@ -42,7 +42,65 @@ defmodule DiaWeb.DicomWebControllerTest do
     {:ok, deid_link} =
       Albums.create_share_link(album, %{"label" => "OHIF De-ID", "deidentify" => true})
 
-    %{album: album, link: link, deid_link: deid_link, included: f1, excluded: f2}
+    %{
+      album: album,
+      source: source,
+      link: link,
+      deid_link: deid_link,
+      included: f1,
+      excluded: f2
+    }
+  end
+
+  test "hides missing files after a scan and serves them again when restored", %{
+    conn: conn,
+    source: source,
+    link: link,
+    included: inc
+  } do
+    dicom = File.read!(inc.path)
+    :ok = File.rm(inc.path)
+    {:ok, _} = Scanner.scan_sync(source.id)
+
+    studies_conn = get(conn, "/dicomweb/albums/#{link.token}/studies")
+    assert Jason.decode!(studies_conn.resp_body) == []
+
+    series_path =
+      "/dicomweb/albums/#{link.token}/studies/#{inc.study_uid}/series"
+
+    instances_path = "#{series_path}/#{inc.series_uid}/instances"
+
+    assert get(conn, series_path) |> response(200) |> Jason.decode!() == []
+    assert get(conn, instances_path) |> response(200) |> Jason.decode!() == []
+
+    refute Enum.any?(Catalog.search_series(%{"archive_source_id" => source.id}), fn series ->
+             series.series_instance_uid == inc.series_uid
+           end)
+
+    instance_path =
+      "/dicomweb/albums/#{link.token}/studies/#{inc.study_uid}/series/#{inc.series_uid}/instances/#{inc.sop_uid}"
+
+    missing_conn = get(conn, instance_path)
+    assert missing_conn.status == 404
+    assert Jason.decode!(missing_conn.resp_body)["error"] == "Instance not found in album scope"
+
+    :ok = File.write(inc.path, dicom)
+    {:ok, _} = Scanner.scan_sync(source.id)
+
+    assert get(conn, "/dicomweb/albums/#{link.token}/studies")
+           |> response(200)
+           |> Jason.decode!()
+           |> length() == 1
+
+    assert get(conn, series_path) |> response(200) |> Jason.decode!() |> length() == 1
+    assert get(conn, instances_path) |> response(200) |> Jason.decode!() |> length() == 1
+
+    assert Enum.any?(Catalog.search_series(%{"archive_source_id" => source.id}), fn series ->
+             series.series_instance_uid == inc.series_uid
+           end)
+
+    restored_conn = get(conn, instance_path)
+    assert restored_conn.status == 200
   end
 
   test "serves CORS preflight and strictly album-scoped QIDO-RS and WADO-RS endpoints", %{
