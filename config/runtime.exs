@@ -27,19 +27,25 @@ end
 config :dia, DiaWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 if config_env() == :dev do
+  regex_opts = if Version.match?(System.version(), ">= 1.19.3"), do: "E", else: ""
+
   # Reload browser tabs when matching files change.
   config :dia, DiaWeb.Endpoint,
     live_reload: [
       web_console_logger: true,
-      patterns: [
-        # Static assets, except user uploads
-        ~r"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
-        # Gettext translations
-        ~r"priv/gettext/.*\.po$"E,
-        # Router, Controllers, LiveViews and LiveComponents
-        ~r"lib/dia_web/router\.ex$"E,
-        ~r"lib/dia_web/(controllers|live|components)/.*\.(ex|heex)$"E
-      ]
+      patterns:
+        Enum.map(
+          [
+            # Static assets, except user uploads
+            ~S"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$",
+            # Gettext translations
+            ~S"priv/gettext/.*\.po$",
+            # Router, Controllers, LiveViews and LiveComponents
+            ~S"lib/dia_web/router\.ex$",
+            ~S"lib/dia_web/(controllers|live|components)/.*\.(ex|heex)$"
+          ],
+          &Regex.compile!(&1, regex_opts)
+        )
     ]
 end
 
