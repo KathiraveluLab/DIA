@@ -52,6 +52,38 @@ defmodule Dia.AlbumsTest do
     assert hd(text_filtered).study.study_description == "Glioma Baseline"
   end
 
+  test "QIDO studies and counts include only available series in the album", %{
+    root: root,
+    source: source
+  } do
+    [mr] = Catalog.search_series(%{"modality" => "MR"})
+    study_uid = mr.study.study_instance_uid
+    {:ok, album} = Albums.create_album(%{name: "Brain scans"}, [mr.id])
+
+    # Another series keeps the study available outside the album.
+    DicomFixtures.write_synthetic_dcm!(Path.join(root, "brain_ct.dcm"), %{
+      study_uid: study_uid,
+      series_number: "2",
+      modality: "CT"
+    })
+
+    File.rm!(Path.join(root, "brain_mr.dcm"))
+    {:ok, _} = Scanner.scan_sync(source.id)
+    assert Albums.qido_series(album.id, study_uid) == []
+    assert Albums.qido_studies(album.id) == []
+
+    ct = Enum.find(Catalog.search_series(), &(&1.study_id == mr.study_id))
+    {:ok, _} = Albums.add_series_to_album(album, [ct.id])
+    assert [_] = Albums.qido_studies(album.id)
+    assert Albums.qido_studies(album.id, %{"ModalitiesInStudy" => "MR"}) == []
+
+    assert Albums.album_study_counts(album.id, mr.study_id) == %{
+             series_count: 1,
+             instance_count: 1,
+             modalities: ["CT"]
+           }
+  end
+
   test "creates zero-copy albums and exports reproducible JSON and CSV cohort manifests" do
     [mr_series] = Catalog.search_series(%{"modality" => "MR"})
 
