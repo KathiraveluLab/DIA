@@ -233,7 +233,12 @@ defmodule Dia.Catalog do
         join: st in assoc(s, :study),
         where: s.instance_count > 0,
         preload: [study: st],
-        order_by: [desc: st.study_date, asc: st.patient_id, asc: s.series_number, asc: s.id]
+        order_by: [
+          desc: st.study_date,
+          asc: st.patient_id,
+          asc: fragment("CAST(? AS INTEGER)", s.series_number),
+          asc: s.id
+        ]
       )
 
     base
@@ -265,7 +270,7 @@ defmodule Dia.Catalog do
     from(i in Instance,
       where: i.series_id == ^series_id and is_nil(i.missing_at),
       preload: [:archive_source, :series, :study],
-      order_by: [asc: i.instance_number, asc: i.id]
+      order_by: [asc: fragment("CAST(? AS INTEGER)", i.instance_number), asc: i.id]
     )
     |> Repo.all()
   end

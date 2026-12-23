@@ -82,4 +82,42 @@ defmodule Dia.AlbumsTest do
     {:ok, updated} = Albums.remove_series_from_album(album, mr_series.id)
     assert Albums.album_summary(updated).series_count == 0
   end
+
+  test "catalog and album queries sort series and instance numbers numerically", %{
+    root: root,
+    source: source
+  } do
+    [mr] = Catalog.search_series(%{"modality" => "MR"})
+    study_uid = mr.study.study_instance_uid
+    series_uid = mr.series_instance_uid
+
+    for number <- ["10", "2"] do
+      DicomFixtures.write_synthetic_dcm!(Path.join(root, "series-#{number}.dcm"), %{
+        study_uid: study_uid,
+        series_number: number
+      })
+
+      DicomFixtures.write_synthetic_dcm!(Path.join(root, "slice-#{number}.dcm"), %{
+        study_uid: study_uid,
+        series_uid: series_uid,
+        instance_number: number
+      })
+    end
+
+    {:ok, _} = Scanner.scan_sync(source.id)
+    series = Catalog.search_series(%{"modality" => "MR"})
+    {:ok, album} = Albums.create_album(%{name: "Ordered scans"}, Enum.map(series, & &1.id))
+    expected = ["1", "2", "10"]
+
+    assert Enum.map(series, & &1.series_number) == expected
+    assert Enum.map(Albums.qido_series(album.id, study_uid), & &1.series_number) == expected
+
+    for instances <- [
+          Catalog.list_instances_for_series(mr.id),
+          Albums.qido_instances(album.id, study_uid, series_uid),
+          Enum.filter(Albums.list_album_instances(album), &(&1.series_id == mr.id))
+        ] do
+      assert Enum.map(instances, & &1.instance_number) == expected
+    end
+  end
 end

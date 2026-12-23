@@ -92,7 +92,12 @@ defmodule Dia.Albums do
       on: as.series_id == i.series_id,
       where: as.album_id == ^album_id,
       preload: [:archive_source, :series, :study],
-      order_by: [asc: i.study_id, asc: i.series_id, asc: i.instance_number, asc: i.id]
+      order_by: [
+        asc: i.study_id,
+        asc: i.series_id,
+        asc: fragment("CAST(? AS INTEGER)", i.instance_number),
+        asc: i.id
+      ]
     )
     |> Repo.all()
   end
@@ -254,7 +259,10 @@ defmodule Dia.Albums do
             st.study_instance_uid == ^study_uid and
             s.instance_count > 0,
         preload: [study: st],
-        order_by: [asc: s.series_number, asc: s.series_instance_uid]
+        order_by: [
+          asc: fragment("CAST(? AS INTEGER)", s.series_number),
+          asc: s.series_instance_uid
+        ]
       )
 
     query
@@ -284,7 +292,7 @@ defmodule Dia.Albums do
           s.series_instance_uid == ^series_uid and
           is_nil(i.missing_at),
       preload: [:archive_source, :series, :study],
-      order_by: [asc: i.instance_number, asc: i.sop_instance_uid]
+      order_by: [asc: fragment("CAST(? AS INTEGER)", i.instance_number), asc: i.sop_instance_uid]
     )
     |> Repo.all()
   end
