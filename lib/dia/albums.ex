@@ -218,7 +218,7 @@ defmodule Dia.Albums do
         on: s.study_id == st.id,
         join: as in AlbumSeries,
         on: as.series_id == s.id,
-        where: as.album_id == ^album_id and st.instance_count > 0,
+        where: as.album_id == ^album_id and s.instance_count > 0,
         distinct: true,
         order_by: [desc: st.study_date, asc: st.study_instance_uid]
       )
@@ -326,7 +326,7 @@ defmodule Dia.Albums do
       from(s in Series,
         join: as in AlbumSeries,
         on: as.series_id == s.id,
-        where: as.album_id == ^album_id and s.study_id == ^study_id,
+        where: as.album_id == ^album_id and s.study_id == ^study_id and s.instance_count > 0,
         select: {s.modality, s.instance_count}
       )
       |> Repo.all()
