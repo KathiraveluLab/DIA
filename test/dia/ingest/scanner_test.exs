@@ -139,4 +139,39 @@ defmodule Dia.Ingest.ScannerTest do
     assert series.study.instance_count == 1
     assert length(Catalog.list_instances_for_series(series.id)) == 1
   end
+
+  test "archive filter requires a present instance in the selected source" do
+    root = DicomFixtures.create_temp_archive!("split_series")
+    on_exit(fn -> File.rm_rf!(root) end)
+
+    dir_a = Path.join(root, "a")
+    dir_b = Path.join(root, "b")
+    first = DicomFixtures.write_synthetic_dcm!(Path.join(dir_a, "slice1.dcm"))
+
+    DicomFixtures.write_synthetic_dcm!(Path.join(dir_b, "slice2.dcm"), %{
+      study_uid: first.study_uid,
+      series_uid: first.series_uid,
+      instance_number: "2"
+    })
+
+    {:ok, a} = Catalog.create_archive_source(%{name: "A", root_path: dir_a})
+    {:ok, b} = Catalog.create_archive_source(%{name: "B", root_path: dir_b})
+    {:ok, _} = Scanner.scan_sync(a.id)
+    {:ok, _} = Scanner.scan_sync(b.id)
+
+    filter_a = %{"archive_source_id" => to_string(a.id)}
+    filter_b = %{"archive_source_id" => to_string(b.id)}
+    assert [%{instance_count: 2}] = Catalog.search_series(filter_a)
+
+    outside = Path.join(root, "slice1.dcm")
+    File.rename!(first.path, outside)
+    {:ok, _} = Scanner.scan_sync(a.id)
+
+    assert Catalog.search_series(filter_a) == []
+    assert [%{instance_count: 1}] = Catalog.search_series(filter_b)
+
+    File.rename!(outside, first.path)
+    {:ok, _} = Scanner.scan_sync(a.id)
+    assert [%{instance_count: 2}] = Catalog.search_series(filter_a)
+  end
 end
