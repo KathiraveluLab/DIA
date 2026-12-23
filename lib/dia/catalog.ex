@@ -473,7 +473,7 @@ defmodule Dia.Catalog do
       {id, ""} ->
         series_ids_subquery =
           from(i in Instance,
-            where: i.archive_source_id == ^id,
+            where: i.archive_source_id == ^id and is_nil(i.missing_at),
             select: i.series_id
           )
 
