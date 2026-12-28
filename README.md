@@ -30,6 +30,19 @@ mix dia.seed_sample
 
 Configure `OHIF_VIEWER_URL` (default `http://localhost:3000`) to customize direct OHIF launch links. Open `http://localhost:4000` in a browser to register local DICOM directories, control the DIMSE Storage SCP, explore metadata, and share albums.
 
+### Configure OHIF for direct album links
+
+Direct album links use OHIF's `configUrl` query parameter and include the album's `StudyInstanceUIDs`. OHIF 3.9 disables remote dynamic configuration by default, so enable it in the OHIF server's `app-config.js` and restrict the regular expression to the DIA origin that serves the album configuration. For local development, when DIA is available at `http://localhost:4000`, add:
+
+```js
+dangerouslyUseDynamicConfig: {
+  enabled: true,
+  regex: /^http:\/\/localhost:4000\/dicomweb\/albums\/[A-Za-z0-9_-]+\/ohif-config\.json$/,
+},
+```
+
+For a deployed setup, replace the local origin in the regular expression with the trusted DIA origin. The OHIF server must also allow cross-origin requests to that DIA origin. Keep the regular expression limited to the intended configuration endpoint rather than accepting arbitrary URLs.
+
 ## DICOMweb Endpoints (Mode B)
 
 For any active album share token `<TOKEN>`:

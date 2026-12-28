@@ -297,7 +297,7 @@ defmodule DiaWeb.AlbumShowLive do
                 <div class="flex flex-wrap items-center gap-3">
                   <a
                     :if={ShareLink.active?(link)}
-                    href={ohif_launch_url(@ohif_viewer_url, link.token)}
+                    href={ohif_launch_url(@ohif_viewer_url, link.token, @album)}
                     target="_blank"
                     id={"launch-ohif-#{link.id}"}
                     class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-800 hover:bg-sky-100 transition-colors"
@@ -500,9 +500,25 @@ defmodule DiaWeb.AlbumShowLive do
     DiaWeb.Endpoint.url() <> "/dicomweb/albums/" <> token
   end
 
-  defp ohif_launch_url(ohif_base_url, token) do
+  defp ohif_launch_url(ohif_base_url, token, album) do
     config_url = dicomweb_url(token) <> "/ohif-config.json"
-    "#{String.trim_trailing(ohif_base_url, "/")}/viewer?url=#{URI.encode_www_form(config_url)}"
+
+    study_uids =
+      album.series
+      |> Enum.map(& &1.study.study_instance_uid)
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    params = %{"configUrl" => config_url}
+
+    params =
+      if study_uids == [] do
+        params
+      else
+        Map.put(params, "StudyInstanceUIDs", Enum.join(study_uids, ","))
+      end
+
+    "#{String.trim_trailing(ohif_base_url, "/")}/viewer?#{URI.encode_query(params)}"
   end
 
   defp compute_expiry("never"), do: nil
