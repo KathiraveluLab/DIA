@@ -42,6 +42,38 @@ For any active album share token `<TOKEN>`:
 - `GET /dicomweb/albums/<TOKEN>/studies/<STUDY_UID>/series/<SERIES_UID>/instances/<SOP_UID>/frames/<FRAMES>` (WADO-RS frames)
 - `GET /dicomweb/albums/<TOKEN>/ohif-config.json` (OHIF Viewer v3 data source configuration)
 
+## Headless CLI (Phase 1)
+
+Researchers working over SSH can drive the archive and album workflow without the LiveView UI. The `mix dia.*` tasks run inside the project's Mix environment and use the same SQLite catalog as the web app.
+
+```bash
+# Register (or reuse) an archive source and scan it synchronously
+mix dia.scan /data/dicoms --name "Lab Archive"
+
+# Search indexed series (add --json for script-friendly output)
+mix dia.query --modality MR --q Glioma
+
+# Create an album from series ids, with an optional stored filter JSON
+mix dia.album.create "Brain MR" --series 1,2 --filter '{"modality":"MR"}'
+
+# Export a cohort manifest
+mix dia.album.export 1 --format csv --out manifest.csv
+
+# Create a Mode B share link (label, optional de-identification and expiry)
+mix dia.album.share 1 --label "Collaborator OHIF link" --expires-hours 168
+
+# List or revoke share links
+mix dia.album.share --list 1
+mix dia.album.share --revoke 2
+
+# Publish an album to Kheops (Mode A); the token is read from the environment
+KHEOPS_TOKEN=... mix dia.album.publish 1 --base-url https://demo.kheops.online --album-name "Brain MR"
+```
+
+Mode B share links are served by the Phoenix server, so keep `mix phx.server` running for `/dicomweb/albums/:token` to reach OHIF. The Kheops bearer token is read from `KHEOPS_TOKEN` (or `--token-env VAR`) and is never printed or persisted in SQLite.
+
+Run `mix help dia.scan` (or any other `mix dia.*` task) for the full option list.
+
 ## Benchmarking & Verification
 
 ```bash
