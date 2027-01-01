@@ -368,6 +368,7 @@ defmodule Dia.Catalog do
       columns: meta.columns,
       number_of_frames: meta.number_of_frames || 1,
       file_size_bytes: meta.file_size_bytes || 0,
+      file_sha256: meta.file_sha256,
       metadata_json: meta.metadata_json,
       missing_at: nil,
       inserted_at: now,
@@ -391,6 +392,7 @@ defmodule Dia.Catalog do
            :columns,
            :number_of_frames,
            :file_size_bytes,
+           :file_sha256,
            :metadata_json,
            :missing_at,
            :updated_at

@@ -65,6 +65,7 @@ defmodule DiaWeb.ManifestControllerTest do
     assert inst["series_instance_uid"] == fixture.series_uid
     assert inst["sop_instance_uid"] == fixture.sop_uid
     assert inst["modality"] == "MR"
+    assert inst["file_sha256"] =~ ~r/\A[0-9a-f]{64}\z/
     assert inst["body_part_examined"] == ~s(BRAIN, "T1")
   end
 
@@ -86,10 +87,11 @@ defmodule DiaWeb.ManifestControllerTest do
     assert length(lines) == 2
 
     assert hd(lines) ==
-             "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes"
+             "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes,file_sha256"
 
     row = Enum.at(lines, 1)
     assert String.contains?(row, fixture.sop_uid)
+    assert row =~ ~r/,[0-9a-f]{64}\z/
     assert String.contains?(row, ~s("BRAIN, ""T1"""))
   end
 
@@ -119,7 +121,7 @@ defmodule DiaWeb.ManifestControllerTest do
     assert csv_conn.status == 200
 
     assert csv_conn.resp_body ==
-             "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes\n"
+             "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes,file_sha256\n"
   end
 
   test "returns 404 when album id does not exist", %{conn: conn} do
