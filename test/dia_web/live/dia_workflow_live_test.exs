@@ -75,6 +75,25 @@ defmodule DiaWeb.DiaWorkflowLiveTest do
     assert html =~ "External Reviewer"
     assert html =~ "Open in OHIF"
 
+    [created_album] = Dia.Albums.list_albums()
+    [link] = Dia.Albums.get_album!(created_album.id).share_links
+
+    [launch_url] =
+      Regex.run(
+        ~r/<a\b(?=[^>]*\bid="launch-ohif-#{link.id}")[^>]*\bhref="([^"]+)"/,
+        html,
+        capture: :all_but_first
+      )
+
+    launch_url = String.replace(launch_url, "&amp;", "&")
+    launch = URI.parse(launch_url)
+    query = URI.decode_query(launch.query)
+
+    assert launch.path == "/viewer"
+    assert query["configUrl"] =~ "/dicomweb/albums/#{link.token}/ohif-config.json"
+    assert query["StudyInstanceUIDs"] == "1.2.826.0.1.3680043.8.498.6001"
+    refute Map.has_key?(query, "url")
+
     # 4. Verify albums index and manifest download endpoints
     {:ok, index_view, _html} = live(conn, ~p"/albums")
     assert has_element?(index_view, "#albums-grid")

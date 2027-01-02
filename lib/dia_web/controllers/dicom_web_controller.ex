@@ -158,6 +158,8 @@ defmodule DiaWeb.DicomWebController do
       config = %{
         routerBasename: "/",
         showStudyList: true,
+        extensions: [],
+        modes: [],
         defaultDataSourceName: "dia_album_#{album.id}",
         dataSources: [
           %{

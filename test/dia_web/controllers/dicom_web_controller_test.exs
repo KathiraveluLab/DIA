@@ -174,6 +174,9 @@ defmodule DiaWeb.DicomWebControllerTest do
     assert ohif_conn.status == 200
     ohif_cfg = Jason.decode!(ohif_conn.resp_body)
 
+    assert ohif_cfg["extensions"] == []
+    assert ohif_cfg["modes"] == []
+
     assert hd(ohif_cfg["dataSources"])["configuration"]["wadoRoot"] =~
              "/dicomweb/albums/#{link.token}"
 
