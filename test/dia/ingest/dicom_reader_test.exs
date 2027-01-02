@@ -34,6 +34,10 @@ defmodule Dia.Ingest.DicomReaderTest do
       assert {:ok, meta} = DicomReader.read_metadata(fixture.path)
       assert meta.file_path == fixture.path
       assert meta.file_size_bytes == File.stat!(fixture.path).size
+
+      assert meta.file_sha256 ==
+               Base.encode16(:crypto.hash(:sha256, File.read!(fixture.path)), case: :lower)
+
       assert meta.study_instance_uid == fixture.study_uid
       assert meta.series_instance_uid == fixture.series_uid
       assert meta.sop_instance_uid == fixture.sop_uid

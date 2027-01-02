@@ -15,6 +15,7 @@ defmodule Dia.Catalog.Instance do
     field :columns, :integer
     field :number_of_frames, :integer, default: 1
     field :file_size_bytes, :integer, default: 0
+    field :file_sha256, :string
     field :metadata_json, :string
     field :missing_at, :utc_datetime
 
@@ -37,6 +38,7 @@ defmodule Dia.Catalog.Instance do
       :columns,
       :number_of_frames,
       :file_size_bytes,
+      :file_sha256,
       :metadata_json,
       :missing_at
     ])

@@ -6,6 +6,7 @@ defmodule Dia.Ingest.DicomReader do
   alias Dicom.{DataSet, DeIdentification, Json, PixelData, Tag, UID}
 
   @pixel_data_tag {0x7FE0, 0x0010}
+  @hash_chunk_bytes 1_048_576
 
   @doc """
   Checks that `file_path` resolves strictly within `root_path` after canonical
@@ -37,6 +38,8 @@ defmodule Dia.Ingest.DicomReader do
 
   @doc """
   Streams a DICOM Part 10 file and extracts header metadata without storing pixel payloads.
+  Also returns the SHA-256 of the whole file, so a changed file can be told apart from the
+  original when its UIDs and size are the same.
   """
   @spec read_metadata(Path.t()) :: {:ok, map()} | {:error, term()}
   def read_metadata(file_path) when is_binary(file_path) do
@@ -52,6 +55,7 @@ defmodule Dia.Ingest.DicomReader do
        %{
          file_path: Path.expand(file_path),
          file_size_bytes: size,
+         file_sha256: sha256_file(file_path),
          study_instance_uid: study_uid,
          series_instance_uid: series_uid,
          sop_instance_uid: sop_uid,
@@ -184,6 +188,14 @@ defmodule Dia.Ingest.DicomReader do
         {:error, _} = err -> err
       end
     end
+  end
+
+  defp sha256_file(file_path) do
+    file_path
+    |> File.stream!(@hash_chunk_bytes)
+    |> Enum.reduce(:crypto.hash_init(:sha256), &:crypto.hash_update(&2, &1))
+    |> :crypto.hash_final()
+    |> Base.encode16(case: :lower)
   end
 
   defp parse_header_only(file_path) do

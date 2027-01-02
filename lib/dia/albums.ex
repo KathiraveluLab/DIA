@@ -143,7 +143,8 @@ defmodule Dia.Albums do
             modality: inst.series.modality,
             body_part_examined: inst.series.body_part_examined,
             study_date: inst.study.study_date,
-            file_size_bytes: inst.file_size_bytes
+            file_size_bytes: inst.file_size_bytes,
+            file_sha256: inst.file_sha256
           }
         end)
     }
@@ -153,7 +154,7 @@ defmodule Dia.Albums do
     instances = list_album_instances(album)
 
     header =
-      "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes\n"
+      "study_instance_uid,series_instance_uid,sop_instance_uid,modality,body_part_examined,study_date,file_size_bytes,file_sha256\n"
 
     rows =
       Enum.map(instances, fn inst ->
@@ -164,7 +165,8 @@ defmodule Dia.Albums do
           inst.series.modality || "",
           inst.series.body_part_examined || "",
           inst.study.study_date || "",
-          to_string(inst.file_size_bytes || 0)
+          to_string(inst.file_size_bytes || 0),
+          inst.file_sha256 || ""
         ]
         |> Enum.map(&csv_escape/1)
         |> Enum.join(",")
